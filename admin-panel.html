@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TourisMed · Panel Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<style>
+  :root {
+    --bg:      #0d1117; --surface: #161b22; --card: #1c2333;
+    --border:  #30363d; --accent:  #52B788; --red:  #E53935;
+    --text:    #e6edf3; --muted:   #8b949e; --radius: 14px;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex}
+
+  /* LOGIN */
+  #login-screen{display:flex;align-items:center;justify-content:center;width:100vw;min-height:100vh;
+    background:radial-gradient(ellipse at 30% 40%,rgba(82,183,136,.08) 0%,transparent 60%),var(--bg)}
+  .login-box{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:40px 44px;width:380px;max-width:95vw;animation:slideUp .3s ease}
+  .login-box h1{font-family:'Syne',sans-serif;font-size:24px;font-weight:800;color:var(--accent);margin-bottom:4px}
+  .login-box p{color:var(--muted);font-size:13px;margin-bottom:28px}
+  .login-error{background:rgba(229,57,53,.1);border:1px solid rgba(229,57,53,.3);border-radius:10px;padding:10px 14px;font-size:13px;color:var(--red);margin-bottom:16px;display:none}
+  .login-error.show{display:block}
+
+  /* APP */
+  #app{display:none;width:100%}
+  #sidebar{width:240px;min-height:100vh;background:var(--surface);border-right:1px solid var(--border);
+    display:flex;flex-direction:column;padding:0 0 24px;position:fixed;top:0;left:0;bottom:0;z-index:100}
+  .sidebar-logo{padding:28px 24px 20px;border-bottom:1px solid var(--border);margin-bottom:12px}
+  .sidebar-logo h1{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:var(--accent)}
+  .sidebar-logo span{color:var(--muted);font-size:11px;display:block;margin-top:2px}
+  .user-badge{margin:0 16px 12px;padding:10px 14px;background:var(--card);border:1px solid var(--border);border-radius:10px;font-size:12px}
+  .user-badge .email{color:var(--text);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .user-badge .role{color:var(--accent);font-size:11px;margin-top:2px}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:10px 20px;cursor:pointer;color:var(--muted);
+    font-size:14px;transition:all .15s;border-left:3px solid transparent;margin:2px 0}
+  .nav-item:hover{color:var(--text);background:rgba(82,183,136,.07)}
+  .nav-item.active{color:var(--accent);border-left-color:var(--accent);background:rgba(82,183,136,.10)}
+  .nav-icon{font-size:18px;width:22px;text-align:center}
+  .sidebar-bottom{margin-top:auto;padding:0 16px;display:flex;flex-direction:column;gap:8px}
+  .api-status{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 14px;font-size:12px;color:var(--muted)}
+  .api-status .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:6px;vertical-align:middle;transition:background .3s}
+  .api-status .dot.ok{background:var(--accent)}
+
+  /* MAIN */
+  #main{margin-left:240px;flex:1;padding:32px 36px;min-height:100vh}
+  .page{display:none}.page.active{display:block}
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px}
+  .topbar h2{font-family:'Syne',sans-serif;font-size:26px;font-weight:700}
+  .topbar p{color:var(--muted);font-size:13px;margin-top:2px}
+
+  /* STATS */
+  .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:28px}
+  .stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+  .stat-card .label{font-size:12px;color:var(--muted);margin-bottom:6px}
+  .stat-card .value{font-family:'Syne',sans-serif;font-size:32px;font-weight:800;color:var(--accent)}
+
+  /* BUTTONS */
+  .btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:10px;font-size:13px;font-weight:500;cursor:pointer;border:none;transition:all .15s;font-family:'DM Sans',sans-serif}
+  .btn-primary{background:var(--accent);color:#000}.btn-primary:hover{background:#3da876}
+  .btn-danger{background:rgba(229,57,53,.15);color:var(--red);border:1px solid rgba(229,57,53,.3)}.btn-danger:hover{background:rgba(229,57,53,.25)}
+  .btn-ghost{background:var(--card);color:var(--text);border:1px solid var(--border)}.btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+  .btn-sm{padding:5px 12px;font-size:12px}
+  .btn-logout{background:rgba(229,57,53,.1);color:var(--red);border:1px solid rgba(229,57,53,.2);width:100%;justify-content:center}
+  .btn-logout:hover{background:rgba(229,57,53,.2)}
+
+  /* TABLE */
+  .table-wrap{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+  .table-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border)}
+  .table-header h3{font-family:'Syne',sans-serif;font-size:15px;font-weight:700}
+  table{width:100%;border-collapse:collapse}
+  thead th{background:var(--surface);padding:11px 16px;text-align:left;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);border-bottom:1px solid var(--border)}
+  tbody tr{border-bottom:1px solid var(--border);transition:background .1s}
+  tbody tr:last-child{border-bottom:none}
+  tbody tr:hover{background:rgba(255,255,255,.02)}
+  td{padding:12px 16px;font-size:13px;vertical-align:middle}
+  .place-thumb{width:44px;height:44px;border-radius:10px;object-fit:cover;background:var(--border);display:inline-block}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:500}
+  .badge-1,.badge-3{background:rgba(76,175,80,.15);color:#81C784}
+  .badge-2{background:rgba(156,39,176,.15);color:#CE93D8}
+  .badge-4{background:rgba(229,57,53,.15);color:#EF9A9A}
+  .badge-5{background:rgba(25,118,210,.15);color:#90CAF9}
+  .badge-0{background:rgba(96,125,139,.15);color:#B0BEC5}
+
+  /* MODAL */
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(6px);z-index:999;align-items:center;justify-content:center}
+  .modal-overlay.open{display:flex}
+  .modal{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:28px 32px;width:580px;max-width:95vw;max-height:90vh;overflow-y:auto;animation:slideUp .2s ease}
+  @keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .modal h3{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;margin-bottom:20px}
+  .modal-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:24px;padding-top:16px;border-top:1px solid var(--border)}
+
+  /* FORM */
+  .form-group{margin-bottom:16px}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:500}
+  input[type=text],input[type=email],input[type=password],input[type=number],textarea,select{
+    width:100%;padding:10px 14px;background:var(--surface);border:1px solid var(--border);
+    border-radius:10px;color:var(--text);font-size:14px;font-family:'DM Sans',sans-serif;transition:border .15s}
+  input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
+  select option{background:var(--surface)}
+  textarea{resize:vertical;min-height:80px}
+  .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+  /* IMÁGENES */
+  .imgs-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .add-img-row{display:none;gap:8px;margin-bottom:10px;align-items:center}
+  .add-img-row input[type=text]{flex:1}
+  .add-img-row input[type=number]{width:80px}
+  .imgs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px;margin-top:8px}
+  .img-item{position:relative;border-radius:10px;overflow:hidden;aspect-ratio:1;border:2px solid var(--border)}
+  .img-item img{width:100%;height:100%;object-fit:cover;display:block}
+  .img-item .del-img{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.75);border:none;color:white;
+    border-radius:50%;width:22px;height:22px;cursor:pointer;font-size:11px;display:flex;align-items:center;justify-content:center}
+  .img-item .orden-badge{position:absolute;bottom:4px;left:4px;background:rgba(0,0,0,.6);color:white;font-size:10px;padding:2px 6px;border-radius:6px}
+  .imgs-tip{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5}
+
+  /* CONFIRM */
+  #confirm-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:1100;align-items:center;justify-content:center}
+  #confirm-overlay.open{display:flex}
+  #confirm-box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:28px 32px;max-width:380px;text-align:center}
+  #confirm-box h4{font-family:'Syne',sans-serif;font-size:17px;margin-bottom:10px}
+  #confirm-box p{color:var(--muted);font-size:13px;margin-bottom:20px}
+  .confirm-btns{display:flex;gap:10px;justify-content:center}
+
+  /* TOAST */
+  #toast{position:fixed;bottom:28px;right:28px;background:var(--card);border:1px solid var(--border);
+    border-radius:12px;padding:12px 18px;font-size:13px;z-index:2000;transform:translateY(80px);
+    opacity:0;transition:all .3s;pointer-events:none}
+  #toast.show{transform:translateY(0);opacity:1}
+  #toast.success{border-color:var(--accent);color:var(--accent)}
+  #toast.error{border-color:var(--red);color:var(--red)}
+
+  /* MISC */
+  .loader{display:inline-block;width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .empty-state{text-align:center;padding:40px;color:var(--muted);font-size:13px}
+  .search-input{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 14px;color:var(--text);font-size:13px;width:220px}
+  .search-input:focus{outline:none;border-color:var(--accent)}
+  hr.divider{border:none;border-top:1px solid var(--border);margin:16px 0}
+</style>
+</head>
+<body>
+
+<!-- ════ LOGIN ════════════════════════════════════════════════ -->
+<div id="login-screen">
+  <div class="login-box">
+    <h1>TourisMed</h1>
+    <p>Panel de administración · Acceso restringido</p>
+    <div class="login-error" id="login-error"></div>
+    <div class="form-group">
+      <label>Correo electrónico</label>
+      <input type="email" id="login-email" placeholder="admin@turismed.com" onkeydown="if(event.key==='Enter')doLogin()"/>
+    </div>
+    <div class="form-group">
+      <label>Contraseña</label>
+      <input type="password" id="login-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"/>
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:4px" id="btn-login" onclick="doLogin()">
+      Iniciar sesión
+    </button>
+  </div>
+</div>
+
+<!-- ════ APP ══════════════════════════════════════════════════ -->
+<div id="app">
+  <nav id="sidebar">
+    <div class="sidebar-logo">
+      <h1>TourisMed</h1>
+      <span>Panel de Administración</span>
+    </div>
+    <div class="user-badge">
+      <div class="email" id="user-email">—</div>
+      <div class="role">🛡️ Administrador</div>
+    </div>
+    <div class="nav-item active" onclick="goPage('dashboard',this)"><span class="nav-icon">🗺️</span> Dashboard</div>
+    <div class="nav-item" onclick="goPage('lugares',this)"><span class="nav-icon">📍</span> Lugares</div>
+    <div class="nav-item" onclick="goPage('categorias',this)"><span class="nav-icon">🏷️</span> Categorías</div>
+    <div class="sidebar-bottom">
+      <div class="api-status"><span class="dot" id="api-dot"></span><span id="api-label">Conectando...</span></div>
+      <button class="btn btn-logout" onclick="doLogout()">🚪 Cerrar sesión</button>
+    </div>
+  </nav>
+
+  <main id="main">
+    <!-- DASHBOARD -->
+    <section class="page active" id="page-dashboard">
+      <div class="topbar"><div><h2>Dashboard</h2><p>Resumen general del sistema</p></div></div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="label">Total lugares</div><div class="value" id="stat-lugares">—</div></div>
+        <div class="stat-card"><div class="label">Categorías</div><div class="value" id="stat-cats">—</div></div>
+        <div class="stat-card"><div class="label">Con imagen</div><div class="value" id="stat-imgs">—</div></div>
+      </div>
+      <div class="table-wrap">
+        <div class="table-header"><h3>Últimos lugares</h3></div>
+        <table>
+          <thead><tr><th>Lugar</th><th>Categoría</th><th>Dirección</th><th>Coords</th></tr></thead>
+          <tbody id="dash-table"><tr><td colspan="4" class="empty-state"><span class="loader"></span></td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- LUGARES -->
+    <section class="page" id="page-lugares">
+      <div class="topbar">
+        <div><h2>Lugares Turísticos</h2><p>Gestiona los lugares que aparecen en la app</p></div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <input class="search-input" id="search-lugares" placeholder="Buscar lugar..." oninput="filtrarLugares()"/>
+          <button class="btn btn-primary" onclick="abrirModalNuevoLugar()">＋ Agregar lugar</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Foto</th><th>Nombre</th><th>Categoría</th><th>Dirección</th><th>Coords</th><th>Acciones</th></tr></thead>
+          <tbody id="tabla-lugares"><tr><td colspan="6" class="empty-state"><span class="loader"></span></td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- CATEGORÍAS -->
+    <section class="page" id="page-categorias">
+      <div class="topbar">
+        <div><h2>Categorías</h2><p>Gestiona las categorías de los lugares</p></div>
+        <button class="btn btn-primary" onclick="abrirModalNuevaCat()">＋ Nueva categoría</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Nombre</th><th>Lugares</th><th>Acciones</th></tr></thead>
+          <tbody id="tabla-cats"><tr><td colspan="4" class="empty-state"><span class="loader"></span></td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ════ MODAL LUGAR ══════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-lugar">
+  <div class="modal">
+    <h3 id="modal-lugar-title">Agregar lugar</h3>
+    <input type="hidden" id="lugar-id"/>
+    <div class="form-group"><label>Nombre *</label><input type="text" id="lugar-nombre" placeholder="Ej: Cerro Nutibara"/></div>
+    <div class="form-group"><label>Descripción</label><textarea id="lugar-desc" placeholder="Descripción del lugar..."></textarea></div>
+    <div class="form-group"><label>Dirección</label><input type="text" id="lugar-dir" placeholder="Ej: Carrera 52, Medellín"/></div>
+    <div class="form-row">
+      <div class="form-group"><label>Latitud *</label><input type="number" id="lugar-lat" step="0.0001" placeholder="6.2442"/></div>
+      <div class="form-group"><label>Longitud *</label><input type="number" id="lugar-lng" step="0.0001" placeholder="-75.5812"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Categoría *</label><select id="lugar-cat"></select></div>
+      <div class="form-group"><label>URL imagen principal</label><input type="text" id="lugar-img" placeholder="https://..."/></div>
+    </div>
+
+    <!-- IMÁGENES ADICIONALES -->
+    <div id="imgs-section" style="display:none">
+      <hr class="divider"/>
+      <div class="imgs-header">
+        <label style="margin:0;font-size:13px;color:var(--text);font-weight:600">📸 Imágenes adicionales (carrusel)</label>
+        <button class="btn btn-ghost btn-sm" onclick="toggleAddImgRow()">＋ Agregar URL</button>
+      </div>
+      <div class="add-img-row" id="add-img-row">
+        <input type="text" id="nueva-img-url" placeholder="https://url-de-imagen.jpg"/>
+        <input type="number" id="nueva-img-orden" placeholder="Orden" value="0" min="0"/>
+        <button class="btn btn-primary btn-sm" onclick="agregarImagenUrl()">OK</button>
+      </div>
+      <div class="imgs-grid" id="imgs-grid"></div>
+      <p class="imgs-tip">
+        💡 <strong>Orden 0</strong> = primera imagen en el carrusel de la app.<br>
+        Estas imágenes aparecen en la tarjeta al tocar el marcador del mapa.
+      </p>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="cerrarModal('modal-lugar')">Cerrar</button>
+      <button class="btn btn-primary" id="btn-guardar-lugar" onclick="guardarLugar()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════ MODAL CATEGORÍA ══════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-cat">
+  <div class="modal" style="width:400px">
+    <h3 id="modal-cat-title">Nueva categoría</h3>
+    <input type="hidden" id="cat-id"/>
+    <div class="form-group"><label>Nombre *</label><input type="text" id="cat-nombre" placeholder="Ej: Naturaleza"/></div>
+    <div class="form-group"><label>Descripción</label><textarea id="cat-desc" rows="2" placeholder="Descripción opcional..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="cerrarModal('modal-cat')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarCategoria()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════ CONFIRM ══════════════════════════════════════════════ -->
+<div id="confirm-overlay">
+  <div id="confirm-box">
+    <h4 id="confirm-title">¿Estás seguro?</h4>
+    <p id="confirm-msg">Esta acción no se puede deshacer.</p>
+    <div class="confirm-btns">
+      <button class="btn btn-ghost" onclick="cerrarConfirm()">Cancelar</button>
+      <button class="btn btn-danger" id="confirm-ok">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ════ JS ════════════════════════════════════════════════════ -->
+<script>
+// ┌─────────────────────────────────────────────────────────────┐
+// │  🔥 REEMPLAZA CON TU CONFIGURACIÓN DE FIREBASE CONSOLE      │
+// │  Firebase Console → tu proyecto → ⚙️ → Config de la app    │
+// └─────────────────────────────────────────────────────────────┘
+const firebaseConfig = {
+  apiKey:            "AIzaSyDh6CjPSHRAJMeuERNn9W_Jza19VrCoK0Q",
+  authDomain:        "turismoapp-86cf1.firebaseapp.com",
+  projectId:         "turismoapp-86cf1",
+  storageBucket:     "turismoapp-86cf1.firebasestorage.app",
+  messagingSenderId: "398207400131",
+  appId:             "1:398207400131:web:466e1875fb0ac850880a76"
+};
+// ┌─────────────────────────────────────────────────────────────┐
+// │  URL de tu API FastAPI                                      │
+// └─────────────────────────────────────────────────────────────┘
+const API = 'http://localhost:8000';
+
+// ══ INIT FIREBASE ════════════════════════════════════════════
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db   = firebase.firestore();   // ← NUEVO: instancia de Firestore
+
+let currentUser     = null;
+let todosLugares    = [];
+let todasCategorias = [];
+
+// ══ AUTH ═════════════════════════════════════════════════════
+// ✅ CAMBIO PRINCIPAL: verifica el role en Firestore en lugar de custom claims
+auth.onAuthStateChanged(async user => {
+  if (!user) { showLogin(); return; }
+
+  try {
+    const doc = await db.collection('users').doc(user.uid).get();
+    if (!doc.exists || doc.data().role?.trim() !== 'admin') {
+      await auth.signOut();
+      showLoginError('Tu cuenta no tiene permisos de administrador.');
+      return;
+    }
+  } catch(e) {
+    await auth.signOut();
+    showLoginError('Error verificando permisos. Intenta de nuevo.');
+    return;
+  }
+
+  currentUser = user;
+  document.getElementById('user-email').textContent = user.email;
+  showApp();
+  checkApi();
+  loadDashboard();
+});
+
+function showLogin() {
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+}
+function showApp() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+}
+function showLoginError(msg) {
+  const el = document.getElementById('login-error');
+  el.textContent = msg; el.classList.add('show');
+}
+
+async function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+  const btn   = document.getElementById('btn-login');
+  document.getElementById('login-error').classList.remove('show');
+  if (!email || !pass) { showLoginError('Ingresa correo y contraseña.'); return; }
+  btn.disabled = true; btn.innerHTML = '<span class="loader"></span> Verificando...';
+  try {
+    await auth.signInWithEmailAndPassword(email, pass);
+  } catch(e) {
+    const msgs = {
+      'auth/user-not-found':   'Usuario no encontrado.',
+      'auth/wrong-password':   'Contraseña incorrecta.',
+      'auth/invalid-email':    'Correo inválido.',
+      'auth/too-many-requests':'Demasiados intentos. Espera un momento.'
+    };
+    showLoginError(msgs[e.code] || 'Error al iniciar sesión.');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Iniciar sesión';
+  }
+}
+async function doLogout() { await auth.signOut(); }
+
+// ══ NAVEGACIÓN ═══════════════════════════════════════════════
+function goPage(name, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  el.classList.add('active');
+  if (name==='dashboard')  loadDashboard();
+  if (name==='lugares')    loadLugares();
+  if (name==='categorias') loadCategorias();
+}
+
+// ══ FETCH HELPERS ════════════════════════════════════════════
+async function getToken() {
+  return currentUser ? currentUser.getIdToken() : null;
+}
+async function api(method, path, body) {
+  const token = await getToken();
+  const opts  = { method, headers: { 'Content-Type':'application/json', ...(token?{'Authorization':'Bearer '+token}:{}) } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(API + path, opts);
+  if (!res.ok) { const e = await res.json().catch(()=>({detail:res.statusText})); throw new Error(e.detail||'Error API'); }
+  return res.json();
+}
+async function apiForm(method, path, fd) {
+  const token = await getToken();
+  const res = await fetch(API + path, { method, body: fd, headers: token?{'Authorization':'Bearer '+token}:{} });
+  if (!res.ok) { const e = await res.json().catch(()=>({detail:res.statusText})); throw new Error(e.detail||'Error API'); }
+  return res.json();
+}
+
+// ══ TOAST / CONFIRM / MODAL ══════════════════════════════════
+function toast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'show '+type;
+  setTimeout(()=>t.className='', 3500);
+}
+let confirmCb = null;
+function confirmar(title, msg, cb) {
+  document.getElementById('confirm-title').textContent = title;
+  document.getElementById('confirm-msg').textContent   = msg;
+  confirmCb = cb; document.getElementById('confirm-overlay').classList.add('open');
+}
+function cerrarConfirm() { document.getElementById('confirm-overlay').classList.remove('open'); confirmCb=null; }
+document.getElementById('confirm-ok').onclick = () => { if(confirmCb) confirmCb(); cerrarConfirm(); };
+function cerrarModal(id) { document.getElementById(id).classList.remove('open'); }
+function abrirModal(id)  { document.getElementById(id).classList.add('open'); }
+document.addEventListener('click', e => { if(e.target.classList.contains('modal-overlay')) e.target.classList.remove('open'); });
+
+// ══ API STATUS ═══════════════════════════════════════════════
+async function checkApi() {
+  try {
+    await fetch(API+'/');
+    document.getElementById('api-dot').className    = 'dot ok';
+    document.getElementById('api-label').textContent = 'API conectada';
+  } catch {
+    document.getElementById('api-dot').className    = 'dot';
+    document.getElementById('api-label').textContent = 'Sin conexión';
+  }
+}
+
+// ══ HELPERS ══════════════════════════════════════════════════
+function nombreCat(id) { return (todasCategorias.find(c=>c.id==id)||{nombre:`Cat ${id}`}).nombre; }
+function poblarSelectCategorias() {
+  document.getElementById('lugar-cat').innerHTML =
+    todasCategorias.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('');
+}
+
+// ══ DASHBOARD ════════════════════════════════════════════════
+async function loadDashboard() {
+  try {
+    const [lugares, cats] = await Promise.all([api('GET','/lugares'), api('GET','/categorias')]);
+    todasCategorias = cats; todosLugares = lugares;
+    document.getElementById('stat-lugares').textContent = lugares.length;
+    document.getElementById('stat-cats').textContent    = cats.length;
+    document.getElementById('stat-imgs').textContent    = lugares.filter(l=>l.imagen_url).length;
+    document.getElementById('dash-table').innerHTML = lugares.slice(0,6).map(l=>`
+      <tr>
+        <td><div style="display:flex;align-items:center;gap:10px">
+          ${l.imagen_url?`<img src="${l.imagen_url}" class="place-thumb"/>`:`<div class="place-thumb"></div>`}
+          <strong>${l.nombre}</strong>
+        </div></td>
+        <td><span class="badge badge-${l.categoria_id}">${nombreCat(l.categoria_id)}</span></td>
+        <td style="color:var(--muted)">${l.direccion||'—'}</td>
+        <td style="font-size:12px;color:var(--muted)">${l.latitud}, ${l.longitud}</td>
+      </tr>`).join('');
+  } catch(e) { toast('Error dashboard: '+e.message,'error'); }
+}
+
+// ══ LUGARES ══════════════════════════════════════════════════
+async function loadLugares() {
+  try {
+    const [lugares, cats] = await Promise.all([api('GET','/lugares'), api('GET','/categorias')]);
+    todasCategorias = cats; todosLugares = lugares;
+    renderTablaLugares(lugares); poblarSelectCategorias();
+  } catch(e) { toast('Error: '+e.message,'error'); }
+}
+
+function renderTablaLugares(lugares) {
+  const tbody = document.getElementById('tabla-lugares');
+  if (!lugares.length) { tbody.innerHTML='<tr><td colspan="6" class="empty-state">No hay lugares</td></tr>'; return; }
+  tbody.innerHTML = lugares.map(l=>`
+    <tr>
+      <td>${l.imagen_url?`<img src="${l.imagen_url}" class="place-thumb"/>`:`<div class="place-thumb"></div>`}</td>
+      <td><strong>${l.nombre}</strong></td>
+      <td><span class="badge badge-${l.categoria_id}">${nombreCat(l.categoria_id)}</span></td>
+      <td style="color:var(--muted);font-size:12px">${l.direccion||'—'}</td>
+      <td style="color:var(--muted);font-size:11px">${l.latitud}, ${l.longitud}</td>
+      <td><div style="display:flex;gap:6px">
+        <button class="btn btn-ghost btn-sm" onclick="abrirEditarLugar(${l.id})">✏️ Editar</button>
+        <button class="btn btn-ghost btn-sm" onclick="abrirImagenes(${l.id})">🖼️ Imgs</button>
+        <button class="btn btn-danger btn-sm" onclick="eliminarLugar(${l.id},'${l.nombre.replace(/'/g,"\\'")}')">🗑️</button>
+      </div></td>
+    </tr>`).join('');
+}
+
+function filtrarLugares() {
+  const q = document.getElementById('search-lugares').value.toLowerCase();
+  renderTablaLugares(todosLugares.filter(l=>l.nombre.toLowerCase().includes(q)||(l.direccion||'').toLowerCase().includes(q)));
+}
+
+function abrirModalNuevoLugar() {
+  document.getElementById('modal-lugar-title').textContent = 'Agregar lugar';
+  ['lugar-id','lugar-nombre','lugar-desc','lugar-dir','lugar-lat','lugar-lng','lugar-img'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('imgs-section').style.display = 'none';
+  poblarSelectCategorias(); abrirModal('modal-lugar');
+}
+
+async function abrirEditarLugar(id) {
+  try {
+    const l = await api('GET',`/lugares/${id}`);
+    document.getElementById('modal-lugar-title').textContent = 'Editar lugar';
+    document.getElementById('lugar-id').value    = l.id;
+    document.getElementById('lugar-nombre').value = l.nombre;
+    document.getElementById('lugar-desc').value  = l.descripcion||'';
+    document.getElementById('lugar-dir').value   = l.direccion||'';
+    document.getElementById('lugar-lat').value   = l.latitud;
+    document.getElementById('lugar-lng').value   = l.longitud;
+    document.getElementById('lugar-img').value   = l.imagen_url||'';
+    poblarSelectCategorias();
+    document.getElementById('lugar-cat').value = l.categoria_id;
+    document.getElementById('imgs-section').style.display = 'block';
+    await cargarImagenesExtra(id);
+    abrirModal('modal-lugar');
+  } catch(e) { toast('Error: '+e.message,'error'); }
+}
+
+async function guardarLugar() {
+  const id     = document.getElementById('lugar-id').value;
+  const nombre = document.getElementById('lugar-nombre').value.trim();
+  const lat    = parseFloat(document.getElementById('lugar-lat').value);
+  const lng    = parseFloat(document.getElementById('lugar-lng').value);
+  const catId  = parseInt(document.getElementById('lugar-cat').value);
+  if (!nombre) { toast('El nombre es requerido','error'); return; }
+  if (isNaN(lat)||isNaN(lng)) { toast('Latitud/Longitud inválida','error'); return; }
+  const body = { nombre, descripcion:document.getElementById('lugar-desc').value||null,
+    direccion:document.getElementById('lugar-dir').value||null, latitud:lat, longitud:lng,
+    categoria_id:catId, imagen_url:document.getElementById('lugar-img').value||null };
+  const btn = document.getElementById('btn-guardar-lugar');
+  btn.disabled=true; btn.innerHTML='<span class="loader"></span> Guardando...';
+  try {
+    if (id) {
+      await api('PUT',`/admin/lugares/${id}`,body);
+      toast('Lugar actualizado ✓');
+      cerrarModal('modal-lugar'); await loadLugares();
+    } else {
+      const nuevo = await api('POST','/admin/lugares',body);
+      document.getElementById('lugar-id').value = nuevo.id;
+      document.getElementById('imgs-section').style.display = 'block';
+      document.getElementById('imgs-grid').innerHTML = '<p style="color:var(--muted);font-size:12px">Sin imágenes aún — agrega con el botón de arriba</p>';
+      toast('Lugar creado ✓ — Ahora agrega las imágenes del carrusel');
+    }
+    await loadLugares();
+  } catch(e) { toast('Error: '+e.message,'error'); }
+  finally { btn.disabled=false; btn.textContent='Guardar'; }
+}
+
+async function eliminarLugar(id, nombre) {
+  confirmar('¿Eliminar lugar?',`Se eliminará "${nombre}" con todas sus imágenes.`, async()=>{
+    try { await api('DELETE',`/admin/lugares/${id}`); toast('Lugar eliminado'); await loadLugares(); }
+    catch(e) { toast('Error: '+e.message,'error'); }
+  });
+}
+
+// ══ IMÁGENES DEL CARRUSEL ════════════════════════════════════
+async function abrirImagenes(id) {
+  const l = todosLugares.find(x=>x.id==id)||{};
+  document.getElementById('modal-lugar-title').textContent = `🖼️ Imágenes: ${l.nombre||id}`;
+  document.getElementById('lugar-id').value    = id;
+  document.getElementById('lugar-nombre').value = l.nombre||'';
+  document.getElementById('lugar-desc').value  = l.descripcion||'';
+  document.getElementById('lugar-dir').value   = l.direccion||'';
+  document.getElementById('lugar-lat').value   = l.latitud||'';
+  document.getElementById('lugar-lng').value   = l.longitud||'';
+  document.getElementById('lugar-img').value   = l.imagen_url||'';
+  poblarSelectCategorias();
+  if (l.categoria_id) document.getElementById('lugar-cat').value = l.categoria_id;
+  document.getElementById('imgs-section').style.display = 'block';
+  await cargarImagenesExtra(id);
+  abrirModal('modal-lugar');
+}
+
+async function cargarImagenesExtra(id) {
+  const grid = document.getElementById('imgs-grid');
+  grid.innerHTML = '<span class="loader"></span>';
+  try {
+    const imgs = await api('GET',`/lugares/${id}/imagenes`);
+    if (!imgs.length) {
+      grid.innerHTML = '<p style="color:var(--muted);font-size:12px;grid-column:1/-1;padding:8px 0">Sin imágenes adicionales — usa el botón ＋ Agregar URL</p>';
+      return;
+    }
+    grid.innerHTML = imgs.map(img=>`
+      <div class="img-item">
+        <img src="${img.imagen_url}"
+          onerror="this.style.display='none';this.parentNode.style.background='var(--border)'"/>
+        <button class="del-img" onclick="eliminarImagen(${img.id},${id})" title="Eliminar imagen">✕</button>
+        <span class="orden-badge">#${img.orden}</span>
+      </div>`).join('');
+  } catch(e) {
+    grid.innerHTML = '<p style="color:var(--red);font-size:12px">Error cargando imágenes</p>';
+  }
+}
+
+function toggleAddImgRow() {
+  const row = document.getElementById('add-img-row');
+  row.style.display = row.style.display==='flex' ? 'none' : 'flex';
+  if (row.style.display==='flex') document.getElementById('nueva-img-url').focus();
+}
+
+async function agregarImagenUrl() {
+  const url   = document.getElementById('nueva-img-url').value.trim();
+  const orden = parseInt(document.getElementById('nueva-img-orden').value)||0;
+  const id    = document.getElementById('lugar-id').value;
+  if (!url) { toast('Ingresa una URL de imagen','error'); return; }
+  if (!id)  { toast('Guarda el lugar primero','error'); return; }
+  try {
+    const fd = new FormData();
+    fd.append('imagen_url', url);
+    fd.append('orden', orden);
+    await apiForm('POST',`/admin/lugares/${id}/imagenes/url`, fd);
+    document.getElementById('nueva-img-url').value   = '';
+    document.getElementById('nueva-img-orden').value = '0';
+    document.getElementById('add-img-row').style.display = 'none';
+    await cargarImagenesExtra(id);
+    toast('Imagen agregada ✓ — aparecerá en el carrusel de la app');
+  } catch(e) { toast('Error: '+e.message,'error'); }
+}
+
+async function eliminarImagen(imgId, lugarId) {
+  confirmar('¿Eliminar imagen?','Se eliminará permanentemente de la app.', async()=>{
+    try { await api('DELETE',`/admin/imagenes/${imgId}`); await cargarImagenesExtra(lugarId); toast('Imagen eliminada'); }
+    catch(e) { toast('Error: '+e.message,'error'); }
+  });
+}
+
+// ══ CATEGORÍAS ═══════════════════════════════════════════════
+async function loadCategorias() {
+  try {
+    const [cats, lugares] = await Promise.all([api('GET','/categorias'), api('GET','/lugares')]);
+    todasCategorias = cats;
+    document.getElementById('tabla-cats').innerHTML = cats.map(c=>{
+      const n = lugares.filter(l=>l.categoria_id==c.id).length;
+      return `<tr>
+        <td style="color:var(--muted);font-size:12px">#${c.id}</td>
+        <td><strong>${c.nombre}</strong>${c.descripcion?`<br><span style="font-size:11px;color:var(--muted)">${c.descripcion}</span>`:''}</td>
+        <td><span class="badge badge-${c.id}">${n} lugar${n!==1?'es':''}</span></td>
+        <td><div style="display:flex;gap:6px">
+          <button class="btn btn-ghost btn-sm" onclick="abrirEditarCat(${c.id},'${c.nombre.replace(/'/g,"\\'")}','${(c.descripcion||'').replace(/'/g,"\\'")}')">✏️ Editar</button>
+          <button class="btn btn-danger btn-sm" onclick="eliminarCat(${c.id},'${c.nombre.replace(/'/g,"\\'")}')">🗑️</button>
+        </div></td>
+      </tr>`;
+    }).join('');
+  } catch(e) { toast('Error: '+e.message,'error'); }
+}
+
+function abrirModalNuevaCat() {
+  document.getElementById('modal-cat-title').textContent = 'Nueva categoría';
+  ['cat-id','cat-nombre','cat-desc'].forEach(id=>document.getElementById(id).value='');
+  abrirModal('modal-cat');
+}
+function abrirEditarCat(id, nombre, desc) {
+  document.getElementById('modal-cat-title').textContent = 'Editar categoría';
+  document.getElementById('cat-id').value     = id;
+  document.getElementById('cat-nombre').value = nombre;
+  document.getElementById('cat-desc').value   = desc;
+  abrirModal('modal-cat');
+}
+async function guardarCategoria() {
+  const id     = document.getElementById('cat-id').value;
+  const nombre = document.getElementById('cat-nombre').value.trim();
+  if (!nombre) { toast('El nombre es requerido','error'); return; }
+  const body = { nombre, descripcion:document.getElementById('cat-desc').value||null };
+  try {
+    id ? await api('PUT',`/admin/categorias/${id}`,body) : await api('POST','/admin/categorias',body);
+    toast(id?'Categoría actualizada ✓':'Categoría creada ✓');
+    cerrarModal('modal-cat'); await loadCategorias();
+  } catch(e) { toast('Error: '+e.message,'error'); }
+}
+async function eliminarCat(id, nombre) {
+  confirmar('¿Eliminar categoría?',`"${nombre}" no se puede eliminar si tiene lugares asociados.`, async()=>{
+    try { await api('DELETE',`/admin/categorias/${id}`); toast('Categoría eliminada'); await loadCategorias(); }
+    catch(e) { toast(e.message,'error'); }
+  });
+}
+</script>
+</body>
+</html>
